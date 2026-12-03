@@ -58,6 +58,7 @@ input.manual-auto{accent-color:#7e57c2}
 <div class="row" style="justify-content:space-between;flex-wrap:wrap">
 <div id="hdr-info"></div>
 <div class="clip" id="hdr-url" style="max-width:50%"></div>
+<select id="lang-select" style="max-width:70px" onchange="switchLang()"><option value="ru">RU</option><option value="en">EN</option></select>
 </div>
 <p class="muted" id="ping-progress" style="margin-top:6px"></p>
 </div>
@@ -172,9 +173,62 @@ input.manual-auto{accent-color:#7e57c2}
 </div>
 <script>
 var editing=false,ref=null,GEN_RULES=[];
+var LANG='ru';try{LANG=localStorage.getItem('subpanel-lang')||'ru'}catch(e){}
+var QLANG=new URLSearchParams(location.search).get('lang');
+if(QLANG==='en'||QLANG==='ru'){LANG=QLANG;try{localStorage.setItem('subpanel-lang',LANG)}catch(e){}}
+var DICT_EN={
+'Подписки':'Subscriptions','Фильтры':'Filters','Конфигурации':'Configurations','Расписание':'Schedule',
+'Настройки':'Settings','Логи':'Logs','Генератор подписки':'Subscription generator',
+'Имя подписки':'Subscription name','URL подписки':'Subscription URL','Добавить':'Add',
+'Имя':'Name','URL':'URL','Конфов':'Configs','Последняя загрузка':'Last fetch','Ошибка':'Error',
+'Действия':'Actions','Обновить все':'Fetch all','Обновить':'Refresh','Удалить':'Delete',
+'ИЛИ — оставить по любому правилу':'OR — keep if any rule matches',
+'И — подходить под все правила':'AND — match all rules','Символ':'Symbol',
+'Убрать содержащие символ':'Remove containing','Убрать НЕ содержащие символ':'Remove NOT containing',
+'убрать содержащие':'remove containing','убрать НЕ содержащие':'remove NOT containing',
+'Добавить фильтр':'Add filter',
+'Правила применяются сразу и сохраняются. Фильтр пинга обновляется после каждого пинга.':'Rules apply immediately and are saved. The ping filter updates after each ping.',
+'Убрать не прошедшие пинг':'Exclude failed ping','Вернуть не прошедшие пинг':'Restore failed ping',
+'Пинг:':'Ping:','Оба':'Both','Пинговать сейчас':'Ping now',
+'TCP — TCP-подключение к адресу ноды; HTTP — HEAD-запрос к адресу ноды; Оба — считается успехом только если прошли и TCP, и HTTP (логика И).':'TCP — TCP connect to the node; HTTP — HEAD request to the node; Both — success only if TCP and HTTP both pass (AND logic).',
+'Прошли отбор':'Passed selection','Не прошли отбор':'Failed selection','Ручной':'Manual',
+'Подписка':'Subscription','Пинг':'Ping','Причина':'Reason',
+'Автообновление подписок:':'Subscription auto-refresh:','Интервал (мин)':'Interval (min)','Сохранить':'Save',
+'Следующий пинг:':'Next ping:','Автообновление подписок':'Subscription auto-refresh',
+'Смена port/bind требует перезапуска сервиса.':'Changing port/bind requires a service restart.','Очистить':'Clear',
+'Символы через запятую, например: Германия,Польша':'Symbols separated by comma, e.g. Germany,Poland',
+'Оставить совпадающие':'Keep matching','Убрать совпадающие':'Remove matching','Добавить правило':'Add rule',
+'Прошедшие ping':'Ping passed','Не прошедшие ping':'Ping failed','Любые':'Any',
+'ИЛИ (любой символ)':'OR (any symbol)','И (все символы)':'AND (all symbols)',
+'Все подписки':'All subscriptions','Собрать ссылку':'Build URL','Копировать':'Copy',
+'Сгенерированную ссылку можно вставить в 3x-ui; параметры запроса предпочтительнее кавычек в пути.':'The generated URL can be pasted into 3x-ui; query parameters are preferred over quoted paths.',
+'Включено в подписку:':'Included in subscription:',' из ':' of ','Пинг идёт:':'Ping running:',
+' в работе: ':' checking: ',' с · ':' s · ','Последний пинг:':'Last ping:',
+'Пинг ещё не запускался':'Ping has not run yet','под контролем фильтров':'under filter control',
+'вручную включён':'manually enabled','вручную исключён':'manually excluded',
+'подошёл:':'matched:','не подошёл:':'not matched:','есть «':'has «','нет «':'no «',
+'пинг не прошёл':'ping failed','пинг ok':'ping ok','пинг не проверялся':'ping not checked','пинг…':'pinging…',
+'Скопировано!':'Copied!','Ошибка загрузки':'Load error',
+'Не удалось подключиться к серверу':'Could not connect to the server','Ошибка':'Error',
+'Удалить подписку?':'Delete subscription?','Оставить':'Keep','Убрать':'Remove',
+'Выкл':'Off','По интервалу':'By interval','Ежедневно':'Daily'
+};
+function tr(s){if(LANG!=='en'||!s)return s;var out=String(s);Object.keys(DICT_EN).sort(function(a,b){return b.length-a.length}).forEach(function(k){out=out.split(k).join(DICT_EN[k])});return out}
+function applyLang(){
+  if(LANG!=='en')return;
+  document.title=tr(document.title);
+  var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null,false),n;
+  while(n=w.nextNode()){var v=n.nodeValue;if(v&&v.trim()){var nv=tr(v);if(nv!==v)n.nodeValue=nv}}
+  [].forEach.call(document.querySelectorAll('[placeholder],[title]'),function(e){
+    if(e.getAttribute('placeholder'))e.setAttribute('placeholder',tr(e.getAttribute('placeholder')));
+    if(e.getAttribute('title'))e.setAttribute('title',tr(e.getAttribute('title')));
+  });
+  var sel=$('lang-select');if(sel)sel.value=LANG;
+}
+function switchLang(){LANG=$('lang-select').value;try{localStorage.setItem('subpanel-lang',LANG)}catch(e){}location.reload()}
 function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function api(op,p){return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:op,...p})}).then(function(r){return r.json()})}
-function showErr(m){var e=$('err');e.textContent=m;e.classList.remove('hidden')}
+function showErr(m){var e=$('err');e.textContent=tr(m);e.classList.remove('hidden')}
 function hideErr(){$('err').classList.add('hidden')}
 function $(id){return document.getElementById(id)}
 function val(id){return $(''+id).value}
@@ -185,7 +239,7 @@ var S={};
 function load(){
   fetch('/api').then(function(r){return r.json()}).then(function(r){
     if(!r||!r.ok){showErr('Ошибка загрузки');return}
-    hideErr();S=r.state;ref=S;render();
+    hideErr();S=r.state;ref=S;render();applyLang();
   }).catch(function(){showErr('Не удалось подключиться к серверу')});
 }
 function render(){
@@ -364,11 +418,14 @@ function copyGenUrl(){
   alert('\u0421\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d\u043e!');
 }
 function scheduleLoad(){setTimeout(function(){load();scheduleLoad()},(S.state&&S.state.runtime.pinging)?1000:5000)}
+applyLang();
 load();
 scheduleLoad();
 </script>
 </body>
 </html>
+
+
 
 
 

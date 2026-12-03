@@ -1,3 +1,5 @@
+[English](README.md) | [Русский](README.ru.md)
+
 # xray-subpanel
 
 Lightweight Python-stdlib web panel for filtering and merging Xray subscriptions (VLESS, VMess, Trojan, Shadowsocks, Hysteria, TUIC, and more). One process, zero external dependencies — no Flask, no Node, no database.
