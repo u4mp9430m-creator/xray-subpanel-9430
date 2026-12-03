@@ -1,0 +1,6 @@
+state.json  
+*.log  
+.e2e/  
+backups/  
+__pycache__/  
+*.tmp 
