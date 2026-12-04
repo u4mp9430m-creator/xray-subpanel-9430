@@ -32,6 +32,11 @@ curl -fsSL "$BASE/subpanel.py" -o "$INSTALL_DIR/subpanel.py"
 echo "Downloading web/index.html..."
 curl -fsSL "$BASE/web/index.html" -o "$INSTALL_DIR/web/index.html"
 
+echo "Downloading control script..."
+curl -fsSL "$BASE/control.sh" -o "$INSTALL_DIR/control.sh"
+chmod +x "$INSTALL_DIR/control.sh"
+ln -sf "$INSTALL_DIR/control.sh" /usr/local/bin/x-subpanel
+
 # Create systemd service
 echo "Creating systemd service..."
 cat > "$SERVICE" <<ENDOFUNIT
@@ -70,6 +75,7 @@ echo ""
 echo "Access via SSH port forwarding:"
 echo "  ssh -L 8686:127.0.0.1:8686 user@server -N"
 echo ""
+echo "Control: x-subpanel"
 echo "Service: systemctl status xray-subpanel"
 echo "Logs:    journalctl -u xray-subpanel -f"
 echo ""

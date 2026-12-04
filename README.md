@@ -32,6 +32,24 @@ ssh -L 8686:127.0.0.1:8686 user@server -N
 
 Then open `http://127.0.0.1:8686/` in your browser.
 
+## Terminal control
+
+After installation the `x-subpanel` CLI command is available. Run `x-subpanel` to open the interactive menu:
+
+```
+[1] stop — stop the panel service
+[2] start — start it
+[3] restart — restart it
+[4] remove — delete the panel, its files and systemd unit (asks for DELETE confirmation)
+[5] reinstall — download and run the installer again
+[6] change panel port — set a new listen port and update state.json (requires restart with [3])
+[0] exit
+```
+
+Non-interactive examples: `x-subpanel status`, `x-subpanel start`, `x-subpanel stop`, `x-subpanel restart`.
+
+The command must run as root (it re-executes with sudo if needed).
+
 ## API
 
 | Method | Endpoint | Description |
