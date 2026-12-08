@@ -451,24 +451,21 @@ def symbol_excluded(c):
         return False, []
     name = c.get("name", "")
     logic = state["filters"].get("symbol_logic", "or")
-    keeps = []
-    keep_labels = []
-    fail_labels = []
-    for r in rules:
-        value = r["value"]
-        contained = value in name
-        if r.get("mode") == "contains":
-            keep = not contained
-            label = "нет «" + value + "»" if keep else "есть «" + value + "»"
-        else:
-            keep = contained
-            label = "есть «" + value + "»" if keep else "нет «" + value + "»"
-        keeps.append(keep)
-        (keep_labels if keep else fail_labels).append(label)
-    keep = all(keeps) if logic == "and" else any(keeps)
+    include_rules = [r["value"] for r in rules if r.get("mode") != "contains"]
+    exclude_rules = [r["value"] for r in rules if r.get("mode") == "contains"]
+    for value in exclude_rules:
+        if value in name:
+            return True, ["исключён: символ «" + value + "»"]
+    if not include_rules:
+        return False, []
+    hits = [value in name for value in include_rules]
+    keep = all(hits) if logic == "and" else any(hits)
+    labels = [("есть «" + v + "»") if hit else ("нет «" + v + "»")
+              for v, hit in zip(include_rules, hits)]
     if keep:
-        return False, (["подошёл: " + ", ".join(keep_labels)] if keep_labels else [])
-    return True, (["не подошёл: " + ", ".join(fail_labels)] if fail_labels else [])
+        matched = [label for label, hit in zip(labels, hits) if hit]
+        return False, (["подошёл: " + ", ".join(matched)] if matched else [])
+    return True, (["не подошёл: " + ", ".join(labels)] if labels else [])
 
 
 def is_included(c):
@@ -1017,6 +1014,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

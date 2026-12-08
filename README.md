@@ -107,7 +107,7 @@ The panel also accepts a quoted-path syntax as an alias (query parameters are ca
 The effective inclusion order (highest to lowest):
 
 1. **Manual override** (`on` / `off`) — user-set, immune to filters. Button ⟲ resets to `auto`.
-2. **Symbol filters** — apply only to configs in `auto` state.
+2. **Symbol filters** — apply only to configs in `auto` state. Rules "remove containing" are exclusions and always veto; AND/OR applies only to rules "remove NOT containing" (inclusions).
 3. **Ping** — visual coloring only; never changes checkboxes or excludes from the global subscription.
 4. **Global `/sub`** — intermediate selected set; does not filter itself.
 5. **Ad-hoc generator** — operates outside the panel, pulling from the global set with its own URL parameters.
