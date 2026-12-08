@@ -503,12 +503,13 @@ def adhoc_links(spec):
         name = c.get("name", "")
         if symbols:
             hits = [value in name for value in symbols]
-            match = all(hits) if logic == "and" else any(hits)
             if mode == "exclude":
-                if match:
+                if any(hits):
                     continue
-            elif not match:
-                continue
+            else:
+                match = all(hits) if logic == "and" else any(hits)
+                if not match:
+                    continue
         if any(value in name for value in exclude_symbols):
             continue
         out.append(c["link"])
@@ -1014,6 +1015,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
