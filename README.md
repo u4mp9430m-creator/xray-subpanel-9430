@@ -7,7 +7,7 @@ Lightweight Python-stdlib web panel for filtering and merging Xray subscriptions
 ## Features
 
 - **URL subscriptions** — add remote subscription URLs; auto-fetch and parse proxy configs.
-- **TCP / HTTP HEAD / both ping** — check node reachability with configurable timeout and concurrency. Manual and auto schedule support.
+- **TCP / HTTP HEAD / both / Real ping** — check individual configs or a selected batch; configurable timeout and concurrency, manual and auto schedule. Real mode does TCP + TLS + `GET /generate_204` (3x-ui-style latency test, without VLESS proxy authentication).
 - **Symbol filters with AND / OR** — include or exclude configs by substring match in their display name.
 - **Manual tri-state overrides** — per-config `auto` / `on` / `off` with filter-priority: manual > symbol filter > ping (visual only) > global `/sub` > ad-hoc generator.
 - **Global intermediate subscription** — the merged `/sub` endpoint is a filtered intermediate set, not a raw source.

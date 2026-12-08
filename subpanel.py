@@ -41,6 +41,7 @@ DEFAULT_STATE = {
         "ping_mode": "tcp",
         "timeout": 3,
         "concurrency": 8,
+        "real_test_url": "https://www.google.com/generate_204",
     },
     "schedule": {"mode": "off", "interval_min": 30, "time": "03:00",
                  "sub_mode": "off", "sub_interval_min": 60, "sub_time": "04:00"},
@@ -271,6 +272,31 @@ def http_head(host, port, timeout):
     return False
 
 
+def real_ping(host, port, timeout, test_url):
+    """TCP + TLS + HTTP GET through the node address (approximation of 3x-ui real latency)."""
+    try:
+        parsed = urlsplit(test_url or "https://www.google.com/generate_204")
+    except Exception:
+        parsed = urlsplit("https://www.google.com/generate_204")
+    sni = parsed.hostname or host
+    path = parsed.path or "/generate_204"
+    if parsed.query:
+        path += "?" + parsed.query
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout) as raw:
+            ctx = ssl._create_unverified_context()
+            with ctx.wrap_socket(raw, server_hostname=sni) as tls:
+                request = ("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: subpanel/1.0\r\nConnection: close\r\n\r\n"
+                           % (path, sni)).encode("utf-8")
+                tls.sendall(request)
+                data = tls.recv(128)
+                if not data:
+                    return False
+                return data.split(b"\r\n", 1)[0].startswith(b"HTTP/")
+    except Exception:
+        return False
+
+
 def ping_one(cfg, mode, timeout):
     host, port = cfg.get("host"), cfg.get("port")
     if not host or not port:
@@ -290,7 +316,10 @@ def ping_one(cfg, mode, timeout):
             http_ok = http_head(host, int(port), timeout)
         except Exception:
             pass
-    if mode == "tcp":
+    if mode == "real":
+        ok = real_ping(host, port, timeout,
+                       state["settings"].get("real_test_url", "https://www.google.com/generate_204"))
+    elif mode == "tcp":
         ok = tcp_ok
     elif mode == "http":
         ok = http_ok
@@ -305,7 +334,7 @@ def apply_ping_filter():
     return
 
 
-def run_ping(mode=None, scheduled=False):
+def run_ping(mode=None, scheduled=False, ids=None):
     with LOCK:
         if state.setdefault("runtime", {}).get("pinging"):
             return
@@ -313,6 +342,9 @@ def run_ping(mode=None, scheduled=False):
         timeout = state["settings"]["timeout"]
         conc = state["settings"]["concurrency"]
         configs = [dict(c) for c in state["configs"] if is_included(c)]
+        if ids is not None:
+            wanted = set(str(x) for x in ids)
+            configs = [c for c in configs if c["id"] in wanted]
         state["runtime"]["pinging"] = True
         state["runtime"]["pinging_ids"] = [c["id"] for c in configs]
         state["runtime"]["ping_total"] = len(configs)
@@ -697,13 +729,17 @@ def handle_api(req):
                     s["token"] = str(req["token"]).strip()
                 if "ping_mode" in req:
                     mode = str(req["ping_mode"])
-                    if mode not in ("tcp", "http", "both"):
+                    if mode not in ("tcp", "http", "both", "real"):
                         raise ValueError("неизвестный режим пинга")
                     s["ping_mode"] = mode
                 if "timeout" in req:
                     s["timeout"] = max(1, min(30, int(req["timeout"])))
                 if "concurrency" in req:
                     s["concurrency"] = max(1, min(32, int(req["concurrency"])))
+                if "real_test_url" in req:
+                    url = str(req["real_test_url"]).strip()
+                    if url.startswith(("http://", "https://")):
+                        s["real_test_url"] = url[:500]
                 save()
             log("settings updated (port=%s path=%s)" % (s["port"], s["path"]))
             return {"ok": True, "restart_needed": True}
@@ -751,7 +787,7 @@ def handle_api(req):
             mode = req.get("mode") or None
             if mode is not None:
                 mode = str(mode)
-                if mode not in ("tcp", "http", "both"):
+                if mode not in ("tcp", "http", "both", "real"):
                     raise ValueError("неизвестный режим пинга")
             with LOCK:
                 busy = bool(state.get("runtime", {}).get("pinging"))
@@ -759,6 +795,23 @@ def handle_api(req):
                 return {"ok": False, "error": "пинг уже выполняется"}
             threading.Thread(target=run_ping, args=(mode, False), daemon=True).start()
             return {"ok": True}
+
+        elif op == "ping_ids":
+            ids = req.get("ids")
+            if not isinstance(ids, list) or not ids:
+                raise ValueError("не выбраны конфигурации")
+            ids = [str(x) for x in ids][:256]
+            mode = req.get("mode") or None
+            if mode is not None:
+                mode = str(mode)
+                if mode not in ("tcp", "http", "both", "real"):
+                    raise ValueError("неизвестный режим пинга")
+            with LOCK:
+                busy = bool(state.get("runtime", {}).get("pinging"))
+            if busy:
+                return {"ok": False, "error": "пинг уже выполняется"}
+            threading.Thread(target=run_ping, args=(mode, False, ids), daemon=True).start()
+            return {"ok": True, "count": len(ids)}
 
         elif op == "add_symbol":
             value = str(req.get("value", "")).strip()
@@ -964,6 +1017,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
