@@ -234,11 +234,13 @@ def refresh_sub(sub_id):
     return len(configs)
 
 
-def refresh_all_subs():
+def refresh_all_subs(skip_disabled=False):
     with LOCK:
-        ids = [s["id"] for s in state["subscriptions"]]
+        ids = [(s["id"], s.get("enabled", True) is not False) for s in state["subscriptions"]]
     total = 0
-    for sid in ids:
+    for sid, enabled in ids:
+        if skip_disabled and not enabled:
+            continue
         try:
             total += refresh_sub(sid)
         except Exception as e:
@@ -436,7 +438,7 @@ def scheduler_loop():
             time.sleep(min(max(1, min(candidates) - now) if candidates else 60, 30))
             continue
         if sub_due:
-            refresh_all_subs()
+            refresh_all_subs(skip_disabled=True)
         if ping_due:
             run_ping(scheduled=True)
         with LOCK:
@@ -469,6 +471,9 @@ def symbol_excluded(c):
 
 
 def is_included(c):
+    sub = next((s for s in state["subscriptions"] if s["id"] == c.get("sub_id")), None)
+    if sub and sub.get("enabled") is False:
+        return False
     manual = c.get("manual", "auto")
     if manual == "on":
         return True
@@ -662,6 +667,18 @@ def handle_api(req):
 
         elif op == "fetch_all":
             return {"ok": True, "count": refresh_all_subs()}
+
+        elif op == "set_sub_enabled":
+            sid = str(req.get("id", ""))
+            value = bool(req.get("value"))
+            with LOCK:
+                sub = next((s for s in state["subscriptions"] if s["id"] == sid), None)
+                if not sub:
+                    raise ValueError("подписка не найдена")
+                sub["enabled"] = value
+                save()
+            log("subscription %s: %s" % (sub["name"], "enabled" if value else "disabled"))
+            return {"ok": True}
 
         elif op == "set_manual":
             cid = str(req.get("id", ""))
@@ -1015,6 +1032,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
